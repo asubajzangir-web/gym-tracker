@@ -1,11 +1,3 @@
--- Черновик схемы PostgreSQL для Gym Tracker.
--- Сегодня приложение его не выполняет: консольный прототип работает в памяти.
--- Подключение и миграции — этап 2, до 7 декабря.
---
--- Нормальная форма: название группы мышц лежит только в muscle_groups,
--- название упражнения — только в exercises, роль человека — только в users.
--- Факт (workout_sets) отделён от плана тренера (training_targets).
-
 CREATE TABLE users (
     id            integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     username      text NOT NULL UNIQUE,
@@ -14,8 +6,7 @@ CREATE TABLE users (
     created_at    timestamptz NOT NULL DEFAULT now()
 );
 
--- Кто кого ведёт. Тренер и подопечный — оба строки в users, поэтому две ссылки.
--- Один подопечный закреплён за одним тренером, у тренера подопечных много.
+
 CREATE TABLE coach_athletes (
     coach_id    integer NOT NULL REFERENCES users (id),
     athlete_id  integer NOT NULL REFERENCES users (id),
@@ -37,7 +28,7 @@ CREATE TABLE exercises (
         CHECK (exercise_type IN ('compound', 'isolation'))
 );
 
--- Цикл, который тренер назначает подопечному: даты и общая пометка.
+
 CREATE TABLE training_cycles (
     id          integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     athlete_id  integer NOT NULL REFERENCES users (id),
@@ -48,9 +39,6 @@ CREATE TABLE training_cycles (
     notes       text,
     CHECK (ends_on >= starts_on)
 );
-
--- План на упражнение внутри цикла: целевой вес, повторения и рекомендация тренера.
--- Это не выполненный подход, а задание. Выполненное пишется в workout_sets.
 CREATE TABLE training_targets (
     id             integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     cycle_id       integer NOT NULL REFERENCES training_cycles (id) ON DELETE CASCADE,
@@ -80,8 +68,7 @@ CREATE TABLE workout_sets (
     rpe          numeric(3, 1) CHECK (rpe IS NULL OR (rpe >= 1 AND rpe <= 10))
 );
 
--- Кто, что и когда поменял. old_data/new_data — снимок строки, без паролей:
--- паролей в схеме нет.
+
 CREATE TABLE audit_log (
     id          integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     actor_id    integer REFERENCES users (id),
