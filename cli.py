@@ -43,7 +43,7 @@ def run_cli() -> None:
                 f"Сохранено (workout_id={result['workout_id']}): "
                 f"{item.exercise} | {item.weight} кг | подходы: [{reps_text}]"
             )
-            print_metrics(item.sets)
+            print_metrics()
         except ValueError as e:
             print(f"Ошибка ввода: {e}")
         except Exception as e:

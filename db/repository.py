@@ -56,7 +56,7 @@ def save_parsed_workout(
     exercise_name: str,
     weight_kg: float,
     reps_list: list[int],
-    user_id: int = 1,
+    athlete_id: int = 1,
     notes: str | None = None,
 ) -> dict:
     with DatabaseConnection() as conn:
@@ -64,8 +64,8 @@ def save_parsed_workout(
             exercise_id = get_or_create_exercise_id(cur, exercise_name)
 
             cur.execute(
-                "INSERT INTO workouts (user_id, notes) VALUES (%s, %s) RETURNING id;",
-                (user_id, notes),
+                "INSERT INTO workouts (athlete_id, notes) VALUES (%s, %s) RETURNING id;",
+                (athlete_id, notes),
             )
             workout_id = cur.fetchone()["id"]
 

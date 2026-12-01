@@ -79,3 +79,20 @@ CREATE TABLE audit_log (
     new_data    jsonb,
     created_at  timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE OR REPLACE VIEW v_set_metrics AS
+SELECT
+    s.id,
+    w.athlete_id,
+    e.name AS exercise_name,
+    s.weight_kg,
+    s.reps,
+    ROUND(s.weight_kg * s.reps, 2) AS tonnage,
+    ROUND(s.weight_kg * (1 + s.reps / 30.0), 2) AS est_1rm,
+    LAG(s.weight_kg) OVER (
+        PARTITION BY w.athlete_id, s.exercise_id
+        ORDER BY w.workout_date, w.id, s.set_number
+    ) AS prev_weight_kg
+FROM workout_sets s
+JOIN workouts w ON w.id = s.workout_id
+JOIN exercises e ON e.id = s.exercise_id;
