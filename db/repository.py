@@ -390,3 +390,28 @@ def get_recent_metrics(athlete_id: int, limit: int = 10) -> list[dict]:
                 (athlete_id, limit),
             )
             return [dict(row) for row in cur.fetchall()]
+
+
+# ==================== CLI COMPATIBILITY ====================
+
+def save_parsed_workout(
+    exercise_name: str,
+    weight_kg: float,
+    reps_list: list[int],
+    athlete_id: int = 1,
+    notes: Optional[str] = None,
+) -> dict:
+    """
+    Legacy compatibility wrapper: creates a session, adds all sets, returns workout_id.
+    Used by cli.py for simple logging without explicit session management.
+    """
+    session = create_training_session(athlete_id=athlete_id, notes=notes)
+    for reps in reps_list:
+        add_set_to_session(
+            session_id=session.id,
+            exercise_name=exercise_name,
+            weight_kg=weight_kg,
+            reps=reps,
+            rpe=None,
+        )
+    return {"workout_id": session.id}
