@@ -1,20 +1,11 @@
-"""
-Движок прогрессии нагрузок — умные рекомендации на основе истории тренировок.
 
-Логика:
-- Анализирует последние N сессий по упражнению конкретного атлета
-- Определяет целевой диапазон повторений (3-5 для силы, 8-12 для гипертрофии)
-- Выдаёт рекомендацию: повысить вес, добрать повторы или разгрузиться
-"""
 
 from dataclasses import dataclass
 from typing import Optional
 from db.repository import ExerciseHistory
 
-
 @dataclass
 class ProgressionRecommendation:
-    """Рекомендация по прогрессии нагрузок"""
     verdict: str  # 'increase_weight', 'keep_weight', 'deload', 'first_time'
     next_weight: Optional[float]
     current_weight: float
@@ -31,17 +22,7 @@ class ProgressionRecommendation:
             "reason": self.reason,
         }
 
-
 class ProgressionEngine:
-    """
-    Движок расчёта прогрессии нагрузок.
-
-    Правила:
-    1. Если истории нет — начинай с консервативного веса
-    2. Если все подходы в целевом диапазоне — повышай вес
-    3. Если есть просадка (разброс ≥2 повторения) — оставь вес, добирай повторы
-    4. Если прогресс застопорился (3+ тренировки без роста) — разгрузка
-    """
 
     def __init__(
         self,
@@ -61,14 +42,7 @@ class ProgressionEngine:
         current_reps_list: list[int],
         current_weight: float,
     ) -> ProgressionRecommendation:
-        """
-        Проанализировать историю и дать рекомендацию.
 
-        Args:
-            history: история выполнения упражнения (отсортирована по дате DESC)
-            current_reps_list: только что выполненные подходы (список повторений)
-            current_weight: вес, с которым работали сейчас
-        """
         # Случай 1: первая тренировка по упражнению
         if not history:
             return ProgressionRecommendation(
@@ -149,12 +123,12 @@ class ProgressionEngine:
         )
 
     def _is_stalled(self, history: list[ExerciseHistory], current_weight: float) -> bool:
-        """Проверка застоя: 3+ тренировки на одном весе без прогресса"""
+
         same_weight_count = self._count_same_weight_sessions(history, current_weight)
         return same_weight_count >= 3
 
     def _count_same_weight_sessions(self, history: list[ExerciseHistory], weight: float) -> int:
-        """Сколько последних тренировок было с этим весом"""
+
         count = 0
         seen_dates = set()
 
@@ -172,7 +146,6 @@ class ProgressionEngine:
 
         return count
 
-
 def calculate_progression(
     athlete_id: int,
     exercise_name: str,
@@ -181,11 +154,7 @@ def calculate_progression(
     target_reps_min: int = 5,
     target_reps_max: int = 8,
 ) -> ProgressionRecommendation:
-    """
-    Вспомогательная функция для быстрого расчёта прогрессии.
 
-    Загружает историю из БД и возвращает рекомендацию.
-    """
     from db.repository import get_exercise_history
 
     history = get_exercise_history(athlete_id, exercise_name, limit=50)

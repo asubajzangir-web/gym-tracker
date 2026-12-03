@@ -2,16 +2,13 @@ def tonnage(weight_kg: float, reps_per_set: list[int]) -> float:
     
     return round(weight_kg * sum(reps_per_set), 2)
 
-
 def epley_1rm(weight_kg: float, reps: int) -> float:
     
     return round(weight_kg * (1 + reps / 30), 2)
 
-
 def best_epley(weight_kg: float, reps_per_set: list[int]) -> float:
     
     return max(epley_1rm(weight_kg, reps) for reps in reps_per_set)
-
 
 def progression_hint(weight_kg: float, reps_per_set: list[int]) -> str:
     
@@ -24,6 +21,4 @@ def progression_hint(weight_kg: float, reps_per_set: list[int]) -> str:
     next_weight = round(weight_kg + 2.5, 2)
     return f"Подходы ровные. В следующий раз попробуй {next_weight:g} кг."
    
-
-
 

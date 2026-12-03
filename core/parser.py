@@ -2,8 +2,6 @@ import re
 from dataclasses import dataclass
 from .aliases import EXERCISE_ALIASES
 
-
-
 @dataclass
 class ParsedSet:
     exercise: str
@@ -21,11 +19,9 @@ LINE_PATTERN = re.compile(
     r"(?:\s*(?:на|[xх*])\s*(?P<tail>.+))?$"
 )
 
-
 def normalize_exercise_name(raw_name: str) -> str:
     cleaned = " ".join(raw_name.strip().lower().split())
     return EXERCISE_ALIASES.get(cleaned, raw_name.strip().capitalize())
-
 
 def _parse_reps_list(tail: str | None) -> list[int]:
     if not tail:
@@ -51,7 +47,6 @@ def _parse_reps_list(tail: str | None) -> list[int]:
 
     raise ValueError("Используй формат 'Жим 80 на 6,5,4' или 'Жим 80x5x3'")
 
-
 def parse_workout_line(line: str) -> ParsedSet:
     if not line or not line.strip():
         raise ValueError("Пустая строка. Пример: 'Жим 80 на 6,5,4'")
@@ -71,6 +66,4 @@ def parse_workout_line(line: str) -> ParsedSet:
         raise ValueError("Слишком большие значения (лимит: вес до 1000 кг, повторения до 100)")
 
     return ParsedSet(exercise=exercise, weight=weight, reps_list=reps_list)
-
-
 

@@ -1,13 +1,9 @@
-"""
-Переработанный слой репозитория с фокусом на изоляцию данных по athlete_id
-и поддержку тренировочных сессий как полноценной сущности.
-"""
+
 
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Optional
 from db.connection import DatabaseConnection
-
 
 MUSCLE_KEYWORDS = {
     "Ноги": ("присед", "ног", "румын", "икр", "выпад", "squat", "leg"),
@@ -17,14 +13,12 @@ MUSCLE_KEYWORDS = {
     "Руки": ("бицепс", "трицепс", "молот", "француз", "рук"),
 }
 
-
 @dataclass
 class User:
     id: int
     username: str
     full_name: str
     role: str
-
 
 @dataclass
 class TrainingSession:
@@ -34,7 +28,6 @@ class TrainingSession:
     status: str
     notes: Optional[str] = None
     cycle_id: Optional[int] = None
-
 
 @dataclass
 class WorkoutSet:
@@ -47,10 +40,8 @@ class WorkoutSet:
     reps: int
     rpe: Optional[float] = None
 
-
 @dataclass
 class ExerciseHistory:
-    """История выполнения упражнения конкретным атлетом"""
     exercise_id: int
     exercise_name: str
     workout_date: datetime
@@ -59,11 +50,10 @@ class ExerciseHistory:
     tonnage: float
     est_1rm: float
 
-
 # ==================== ПОЛЬЗОВАТЕЛИ ====================
 
 def create_user(username: str, full_name: str, role: str) -> User:
-    """Регистрация нового пользователя"""
+
     if role not in ('athlete', 'trainer', 'admin'):
         raise ValueError(f"Недопустимая роль: {role}")
 
@@ -80,7 +70,6 @@ def create_user(username: str, full_name: str, role: str) -> User:
             row = cur.fetchone()
             return User(**row)
 
-
 def get_user_by_id(user_id: int) -> Optional[User]:
     with DatabaseConnection() as conn:
         with conn.cursor() as cur:
@@ -90,7 +79,6 @@ def get_user_by_id(user_id: int) -> Optional[User]:
             )
             row = cur.fetchone()
             return User(**row) if row else None
-
 
 def get_user_by_username(username: str) -> Optional[User]:
     with DatabaseConnection() as conn:
@@ -102,9 +90,8 @@ def get_user_by_username(username: str) -> Optional[User]:
             row = cur.fetchone()
             return User(**row) if row else None
 
-
 def list_users(role: Optional[str] = None, limit: int = 100) -> list[User]:
-    """Список пользователей с фильтром по роли (для админа)"""
+
     with DatabaseConnection() as conn:
         with conn.cursor() as cur:
             if role:
@@ -119,11 +106,10 @@ def list_users(role: Optional[str] = None, limit: int = 100) -> list[User]:
                 )
             return [User(**row) for row in cur.fetchall()]
 
-
 # ==================== СВЯЗИ ТРЕНЕР ↔ АТЛЕТ ====================
 
 def assign_trainer_to_athlete(trainer_id: int, athlete_id: int) -> None:
-    """Назначить атлета тренеру"""
+
     if trainer_id == athlete_id:
         raise ValueError("Тренер и атлет должны быть разными людьми")
 
@@ -146,9 +132,8 @@ def assign_trainer_to_athlete(trainer_id: int, athlete_id: int) -> None:
                 (trainer_id, athlete_id),
             )
 
-
 def get_athletes_by_trainer(trainer_id: int) -> list[User]:
-    """Список атлетов конкретного тренера"""
+
     with DatabaseConnection() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -163,9 +148,8 @@ def get_athletes_by_trainer(trainer_id: int) -> list[User]:
             )
             return [User(**row) for row in cur.fetchall()]
 
-
 def is_trainer_of(trainer_id: int, athlete_id: int) -> bool:
-    """Проверка: является ли trainer_id тренером athlete_id"""
+
     with DatabaseConnection() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -174,11 +158,10 @@ def is_trainer_of(trainer_id: int, athlete_id: int) -> bool:
             )
             return cur.fetchone() is not None
 
-
 # ==================== УПРАЖНЕНИЯ ====================
 
 def _resolve_muscle_group_id(cur, exercise_name: str) -> int:
-    """Определить группу мышц по названию упражнения"""
+
     lower_name = exercise_name.lower()
 
     for group_name, keywords in MUSCLE_KEYWORDS.items():
@@ -201,9 +184,8 @@ def _resolve_muscle_group_id(cur, exercise_name: str) -> int:
     cur.execute("INSERT INTO muscle_groups (name) VALUES ('Общее') RETURNING id;")
     return cur.fetchone()["id"]
 
-
 def get_or_create_exercise_id(cur, name: str, exercise_type: str = "compound") -> int:
-    """Найти или создать упражнение по названию"""
+
     cur.execute(
         "SELECT id FROM exercises WHERE LOWER(name) = LOWER(%s);",
         (name,),
@@ -223,7 +205,6 @@ def get_or_create_exercise_id(cur, name: str, exercise_type: str = "compound") -
     )
     return cur.fetchone()["id"]
 
-
 # ==================== ТРЕНИРОВОЧНЫЕ СЕССИИ ====================
 
 def create_training_session(
@@ -231,7 +212,7 @@ def create_training_session(
     notes: Optional[str] = None,
     status: str = "in_progress",
 ) -> TrainingSession:
-    """Создать новую тренировочную сессию"""
+
     with DatabaseConnection() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -245,9 +226,8 @@ def create_training_session(
             row = cur.fetchone()
             return TrainingSession(**row)
 
-
 def get_training_session(session_id: int, athlete_id: Optional[int] = None) -> Optional[TrainingSession]:
-    """Получить тренировочную сессию (с проверкой прав по athlete_id)"""
+
     with DatabaseConnection() as conn:
         with conn.cursor() as cur:
             if athlete_id:
@@ -256,12 +236,7 @@ def get_training_session(session_id: int, athlete_id: Optional[int] = None) -> O
                     SELECT id, athlete_id, workout_date, status, notes, cycle_id
                     FROM workouts
                     WHERE id = %s AND athlete_id = %s;
-                    """,
-                    (session_id, athlete_id),
-                )
-            else:
-                cur.execute(
-                    """
+
                     SELECT id, athlete_id, workout_date, status, notes, cycle_id
                     FROM workouts
                     WHERE id = %s;
@@ -271,13 +246,12 @@ def get_training_session(session_id: int, athlete_id: Optional[int] = None) -> O
             row = cur.fetchone()
             return TrainingSession(**row) if row else None
 
-
 def list_training_sessions(
     athlete_id: int,
     limit: int = 20,
     status: Optional[str] = None,
 ) -> list[TrainingSession]:
-    """Список тренировочных сессий конкретного атлета"""
+
     with DatabaseConnection() as conn:
         with conn.cursor() as cur:
             if status:
@@ -288,12 +262,7 @@ def list_training_sessions(
                     WHERE athlete_id = %s AND status = %s
                     ORDER BY workout_date DESC
                     LIMIT %s;
-                    """,
-                    (athlete_id, status, limit),
-                )
-            else:
-                cur.execute(
-                    """
+
                     SELECT id, athlete_id, workout_date, status, notes, cycle_id
                     FROM workouts
                     WHERE athlete_id = %s
@@ -304,9 +273,8 @@ def list_training_sessions(
                 )
             return [TrainingSession(**row) for row in cur.fetchall()]
 
-
 def complete_training_session(session_id: int, athlete_id: int) -> None:
-    """Завершить сессию (изменить статус на completed)"""
+
     with DatabaseConnection() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -320,7 +288,6 @@ def complete_training_session(session_id: int, athlete_id: int) -> None:
             if cur.rowcount == 0:
                 raise ValueError(f"Сессия {session_id} не найдена или уже завершена")
 
-
 # ==================== ПОДХОДЫ ====================
 
 def add_set_to_session(
@@ -330,7 +297,7 @@ def add_set_to_session(
     reps: int,
     rpe: Optional[float] = None,
 ) -> WorkoutSet:
-    """Добавить подход к тренировочной сессии"""
+
     with DatabaseConnection() as conn:
         with conn.cursor() as cur:
             # Получить или создать упражнение
@@ -357,9 +324,8 @@ def add_set_to_session(
             row["exercise_name"] = exercise_name
             return WorkoutSet(**row)
 
-
 def get_session_sets(session_id: int) -> list[WorkoutSet]:
-    """Все подходы конкретной тренировочной сессии"""
+
     with DatabaseConnection() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -375,7 +341,6 @@ def get_session_sets(session_id: int) -> list[WorkoutSet]:
             )
             return [WorkoutSet(**row) for row in cur.fetchall()]
 
-
 # ==================== ИСТОРИЯ И МЕТРИКИ ====================
 
 def get_exercise_history(
@@ -383,7 +348,7 @@ def get_exercise_history(
     exercise_name: str,
     limit: int = 20,
 ) -> list[ExerciseHistory]:
-    """История выполнения упражнения конкретным атлетом (для расчёта прогрессии)"""
+
     with DatabaseConnection() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -409,9 +374,8 @@ def get_exercise_history(
             )
             return [ExerciseHistory(**row) for row in cur.fetchall()]
 
-
 def get_recent_metrics(athlete_id: int, limit: int = 10) -> list[dict]:
-    """Последние метрики конкретного атлета"""
+
     with DatabaseConnection() as conn:
         with conn.cursor() as cur:
             cur.execute(

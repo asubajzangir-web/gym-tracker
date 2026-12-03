@@ -1,8 +1,6 @@
 from core.parser import parse_workout_line
 from db.repository import get_recent_metrics, save_parsed_workout
 
-
-
 def print_metrics(limit: int = 5) -> None:
     rows = get_recent_metrics(limit)
     if not rows:
@@ -14,7 +12,6 @@ def print_metrics(limit: int = 5) -> None:
             f"{row['weight_kg']} кг x {row['reps']} | "
             f"тоннаж={row['tonnage']} | 1RM={row['est_1rm']} | прошлый вес={row['prev_weight_kg']}"
         )
-
 
 def run_cli() -> None:
     print("=== Gym Tracker CLI ===")
@@ -49,7 +46,6 @@ def run_cli() -> None:
             print(f"Ошибка ввода: {e}")
         except Exception as e:
             print(f"Ошибка при работе с БД: {e}")
-
 
 if __name__ == "__main__":
     run_cli()

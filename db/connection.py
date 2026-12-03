@@ -2,7 +2,6 @@ import os
 import psycopg2
 from psycopg2.extras import RealDictCursor
 
-
 class DatabaseConnection:
     def __init__(
         self,
@@ -47,7 +46,6 @@ class DatabaseConnection:
                 self.conn.commit()
         self.close()
         return False
-
 
 def get_connection():
     return DatabaseConnection().connect()
