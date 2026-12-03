@@ -2,6 +2,7 @@ from core.parser import parse_workout_line
 from db.repository import get_recent_metrics, save_parsed_workout
 
 
+
 def print_metrics(limit: int = 5) -> None:
     rows = get_recent_metrics(limit)
     if not rows:

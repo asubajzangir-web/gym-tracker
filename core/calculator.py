@@ -23,3 +23,7 @@ def progression_hint(weight_kg: float, reps_per_set: list[int]) -> str:
         )
     next_weight = round(weight_kg + 2.5, 2)
     return f"Подходы ровные. В следующий раз попробуй {next_weight:g} кг."
+   
+
+
+
