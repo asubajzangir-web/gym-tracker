@@ -5,6 +5,8 @@ from dataclasses import dataclass
 ROLES = ("athlete", "coach", "admin")
 
 class PermissionDenied(Exception):
+    pass
+
 
 @dataclass(frozen=True)
 class Actor:
@@ -16,7 +18,6 @@ class Actor:
             raise ValueError(f"Неизвестная роль: {self.role!r}")
 
 def normalize_links(coach_athlete_links: dict[int, set[int]] | None) -> dict[int, set[int]]:
-
     links = coach_athlete_links or {}
     return {int(coach): set(athletes) for coach, athletes in links.items()}
 
@@ -24,7 +25,6 @@ def is_admin(actor: Actor) -> bool:
     return actor.role == "admin"
 
 def can_assign_pair(coach: Actor, athlete: Actor) -> bool:
-
     return (
         coach.role == "coach"
         and athlete.role == "athlete"
