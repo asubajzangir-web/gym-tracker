@@ -230,13 +230,18 @@ def get_training_session(session_id: int, athlete_id: Optional[int] = None) -> O
 
     with DatabaseConnection() as conn:
         with conn.cursor() as cur:
-            if athlete_id:
+            if athlete_id is not None:
                 cur.execute(
                     """
                     SELECT id, athlete_id, workout_date, status, notes, cycle_id
                     FROM workouts
                     WHERE id = %s AND athlete_id = %s;
-
+                    """,
+                    (session_id, athlete_id),
+                )
+            else:
+                cur.execute(
+                    """
                     SELECT id, athlete_id, workout_date, status, notes, cycle_id
                     FROM workouts
                     WHERE id = %s;

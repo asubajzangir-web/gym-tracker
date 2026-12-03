@@ -3,8 +3,7 @@
 
 set -e
 
-API_URL="http://localhost:8000"
-ATHLETE_ID=4  # athlete_alex из seed_data.sql
+API_URL="${API_URL:-http://localhost:8000}"
 
 echo "=== Gym Tracker API — Quick Test ==="
 echo
@@ -16,7 +15,14 @@ echo
 
 # 2. Информация о пользователе
 echo "2. Текущий пользователь..."
-curl -s $API_URL/users/me | jq .
+CURRENT_USER=$(curl -fsS "$API_URL/users/me")
+echo "$CURRENT_USER" | jq .
+ATHLETE_ID=$(echo "$CURRENT_USER" | jq -r '.id')
+USER_ROLE=$(echo "$CURRENT_USER" | jq -r '.role')
+if [ "$USER_ROLE" != "athlete" ]; then
+  echo "Ошибка: тест создаёт тренировку только для атлета, а текущая роль — $USER_ROLE" >&2
+  exit 1
+fi
 echo
 
 # 3. Создать тренировочную сессию
