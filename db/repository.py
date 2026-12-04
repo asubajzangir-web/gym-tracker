@@ -91,7 +91,6 @@ def get_user_by_username(username: str) -> Optional[User]:
             return User(**row) if row else None
 
 def list_users(role: Optional[str] = None, limit: int = 100) -> list[User]:
-
     with DatabaseConnection() as conn:
         with conn.cursor() as cur:
             if role:
@@ -256,7 +255,6 @@ def list_training_sessions(
     limit: int = 20,
     status: Optional[str] = None,
 ) -> list[TrainingSession]:
-
     with DatabaseConnection() as conn:
         with conn.cursor() as cur:
             if status:
@@ -267,7 +265,12 @@ def list_training_sessions(
                     WHERE athlete_id = %s AND status = %s
                     ORDER BY workout_date DESC
                     LIMIT %s;
-
+                    """,
+                    (athlete_id, status, limit),
+                )
+            else:
+                cur.execute(
+                    """
                     SELECT id, athlete_id, workout_date, status, notes, cycle_id
                     FROM workouts
                     WHERE athlete_id = %s
@@ -279,7 +282,6 @@ def list_training_sessions(
             return [TrainingSession(**row) for row in cur.fetchall()]
 
 def complete_training_session(session_id: int, athlete_id: int) -> None:
-
     with DatabaseConnection() as conn:
         with conn.cursor() as cur:
             cur.execute(
@@ -406,10 +408,7 @@ def save_parsed_workout(
     athlete_id: int = 1,
     notes: Optional[str] = None,
 ) -> dict:
-    """
-    Legacy compatibility wrapper: creates a session, adds all sets, returns workout_id.
-    Used by cli.py for simple logging without explicit session management.
-    """
+    """Save a legacy CLI workout using the session-based repository API."""
     session = create_training_session(athlete_id=athlete_id, notes=notes)
     for reps in reps_list:
         add_set_to_session(

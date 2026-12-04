@@ -2,7 +2,7 @@
 
 from dataclasses import dataclass
 
-ROLES = ("athlete", "coach", "admin")
+ROLES = ("athlete", "trainer", "admin")
 
 class PermissionDenied(Exception):
     pass
@@ -24,15 +24,14 @@ def normalize_links(coach_athlete_links: dict[int, set[int]] | None) -> dict[int
 def is_admin(actor: Actor) -> bool:
     return actor.role == "admin"
 
-def can_assign_pair(coach: Actor, athlete: Actor) -> bool:
+def can_assign_pair(trainer: Actor, athlete: Actor) -> bool:
     return (
-        coach.role == "coach"
+        trainer.role == "trainer"
         and athlete.role == "athlete"
-        and coach.id != athlete.id
+        and trainer.id != athlete.id
     )
 
 def can_manage_athlete(actor: Actor, athlete_id: int, coach_athlete_links: dict[int, set[int]] | None = None) -> bool:
-
     if is_admin(actor):
         return True
     if actor.role == "athlete":
@@ -47,7 +46,6 @@ def require_manage_athlete(actor: Actor, athlete_id: int, coach_athlete_links: d
         )
 
 def can_view_all_metrics(actor: Actor) -> bool:
-
     return is_admin(actor)
 
 def filter_visible_athlete_ids(actor: Actor, all_athlete_ids: list[int], coach_athlete_links: dict[int, set[int]] | None = None) -> list[int]:
