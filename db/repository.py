@@ -408,7 +408,7 @@ def save_parsed_workout(
     athlete_id: int = 1,
     notes: Optional[str] = None,
 ) -> dict:
-    """Save a legacy CLI workout using the session-based repository API."""
+    """."""
     session = create_training_session(athlete_id=athlete_id, notes=notes)
     for reps in reps_list:
         add_set_to_session(

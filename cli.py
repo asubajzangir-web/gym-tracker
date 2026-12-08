@@ -1,8 +1,10 @@
 from core.parser import parse_workout_line
 from db.repository import get_recent_metrics, save_parsed_workout
 
+DEFAULT_ATHLETE_ID = 1
+
 def print_metrics(limit: int = 5) -> None:
-    rows = get_recent_metrics(limit)
+    rows = get_recent_metrics(athlete_id=DEFAULT_ATHLETE_ID, limit=limit)
     if not rows:
         print("В базе пока нет записей с метриками.")
         return
@@ -34,6 +36,7 @@ def run_cli() -> None:
                 exercise_name=item.exercise,
                 weight_kg=item.weight,
                 reps_list=item.reps_list,
+                athlete_id=DEFAULT_ATHLETE_ID,
                 notes=raw,
             )
             reps_text = ", ".join(str(r) for r in item.reps_list)
