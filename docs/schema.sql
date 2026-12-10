@@ -108,7 +108,40 @@ CREATE TABLE audit_log (
 CREATE INDEX idx_audit_log_created ON audit_log (created_at DESC);
 
 -- View: метрики по подходам с расчётом тоннажа и 1RM
+-- prev_weight_kg — вес последнего подхода ПРЕДЫДУЩЕЙ завершённой тренировки того же упражнения
 CREATE OR REPLACE VIEW v_set_metrics AS
+WITH workout_exercise_last_set AS (
+    SELECT
+        w.id AS workout_id,
+        w.athlete_id,
+        w.workout_date,
+        e.id AS exercise_id,
+        e.name AS exercise_name,
+        s.set_number AS last_set_number,
+        s.weight_kg AS last_weight_kg
+    FROM workout_sets s
+    JOIN workouts w ON w.id = s.workout_id
+    JOIN exercises e ON e.id = s.exercise_id
+    WHERE w.status = 'completed'
+      AND s.set_number = (
+          SELECT MAX(set_number)
+          FROM workout_sets ws2
+          WHERE ws2.workout_id = w.id AND ws2.exercise_id = e.id
+      )
+),
+workout_exercise_with_prev AS (
+    SELECT
+        workout_id,
+        athlete_id,
+        workout_date,
+        exercise_id,
+        exercise_name,
+        LAG(last_weight_kg) OVER (
+            PARTITION BY athlete_id, exercise_id
+            ORDER BY workout_date, workout_id
+        ) AS prev_weight_kg
+    FROM workout_exercise_last_set
+)
 SELECT
     s.id,
     w.id AS workout_id,
@@ -122,10 +155,10 @@ SELECT
     s.rpe,
     ROUND(s.weight_kg * s.reps, 2) AS tonnage,
     ROUND(s.weight_kg * (1 + s.reps / 30.0), 2) AS est_1rm,
-    LAG(s.weight_kg) OVER (
-        PARTITION BY w.athlete_id, s.exercise_id
-        ORDER BY w.workout_date, w.id, s.set_number
-    ) AS prev_weight_kg
+    wewp.prev_weight_kg
 FROM workout_sets s
 JOIN workouts w ON w.id = s.workout_id
-JOIN exercises e ON e.id = s.exercise_id;
+JOIN exercises e ON e.id = s.exercise_id
+LEFT JOIN workout_exercise_with_prev wewp
+    ON wewp.workout_id = w.id
+   AND wewp.exercise_id = e.id;
