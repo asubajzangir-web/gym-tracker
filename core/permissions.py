@@ -37,12 +37,40 @@ def can_manage_athlete(actor: Actor, athlete_id: int, coach_athlete_links: dict[
     if actor.role == "athlete":
         return actor.id == athlete_id
     links = normalize_links(coach_athlete_links)
-    return athlete_id in links.get(actor.id, set())
+    if links and actor.id in links:
+        return athlete_id in links[actor.id]
+    # Fallback: check via database if no links dict provided
+    from db.repository import is_trainer_of
+    return is_trainer_of(actor.id, athlete_id)
 
 def require_manage_athlete(actor: Actor, athlete_id: int, coach_athlete_links: dict[int, set[int]] | None = None) -> None:
     if not can_manage_athlete(actor, athlete_id, coach_athlete_links):
         raise PermissionDenied(
             f"Пользователь {actor.id} ({actor.role}) не может работать с атлетом {athlete_id}"
+        )
+
+def can_manage_cycle(actor: Actor, athlete_id: int, trainer_id: int, coach_athlete_links: dict[int, set[int]] | None = None) -> bool:
+    if is_admin(actor):
+        return True
+    if actor.role == "athlete":
+        return actor.id == athlete_id
+    if actor.role == "trainer":
+        return actor.id == trainer_id and can_manage_athlete(actor, athlete_id, coach_athlete_links)
+    return False
+
+def require_manage_cycle(actor: Actor, athlete_id: int, trainer_id: int, coach_athlete_links: dict[int, set[int]] | None = None) -> None:
+    if not can_manage_cycle(actor, athlete_id, trainer_id, coach_athlete_links):
+        raise PermissionDenied(
+            f"Пользователь {actor.id} ({actor.role}) не может работать с циклом атлета {athlete_id}"
+        )
+
+def can_manage_trainer(actor: Actor, trainer_id: int) -> bool:
+    return is_admin(actor) or (actor.role == "trainer" and actor.id == trainer_id)
+
+def require_manage_trainer(actor: Actor, trainer_id: int) -> None:
+    if not can_manage_trainer(actor, trainer_id):
+        raise PermissionDenied(
+            f"Пользователь {actor.id} ({actor.role}) не может работать с тренером {trainer_id}"
         )
 
 def can_view_all_metrics(actor: Actor) -> bool:
