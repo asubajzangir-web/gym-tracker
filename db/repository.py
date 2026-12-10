@@ -405,10 +405,10 @@ def save_parsed_workout(
     exercise_name: str,
     weight_kg: float,
     reps_list: list[int],
-    athlete_id: int = 1,
+    athlete_id: int,
     notes: Optional[str] = None,
 ) -> dict:
-    """."""
+    """Сохранить parsed workout: создать сессию, добавить подходы и завершить сессию."""
     session = create_training_session(athlete_id=athlete_id, notes=notes)
     for reps in reps_list:
         add_set_to_session(
@@ -418,4 +418,5 @@ def save_parsed_workout(
             reps=reps,
             rpe=None,
         )
+    complete_training_session(session.id, athlete_id)
     return {"workout_id": session.id}
