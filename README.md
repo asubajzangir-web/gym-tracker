@@ -99,7 +99,7 @@
 - ✅ **Умная прогрессия:** `ProgressionEngine` — рекомендации increase_weight / keep_weight / deload / first_time
 - ✅ **REST API (FastAPI):** 21 эндпойнт, Pydantic-валидация, проверка прав, Swagger UI
 - ✅ **БД:** миграция `coach` → `trainer`, индексы, seed-данные (6 пользователей, 25+ упражнений, цикл)
-- ✅ **Документация:** `API_DOCS.md`, `ENDPOINTS_OVERVIEW.md`, `QUICKSTART.md`, `test_api.sh`
+- ✅ **Документация:** `docs/API_DOCS.md`, `docs/ENDPOINTS_OVERVIEW.md`, `docs/QUICKSTART.md`, `scripts/test_api.sh`
 
 ---
 
@@ -336,7 +336,7 @@ API: `http://localhost:8000`
 - `POST /progression/{exercise_name}` — рекомендация по прогрессии
 - `GET /metrics` — последние метрики атлета
 
-Полная документация: [`API_DOCS.md`](API_DOCS.md)
+Полная документация: [`docs/API_DOCS.md`](docs/API_DOCS.md)
 
 ### ✅ Проверка прав (Permissions)
 
@@ -381,7 +381,7 @@ gym_tracker/
 │   ├── migration_003_add_password_auth.sql Миграция password_hash для входа
 │   └── seed_data.sql           Справочники и тестовые данные
 │
-├── API_DOCS.md                 Документация API и примеры curl
+├── docs/API_DOCS.md                 Документация API и примеры curl
 └── README.md                   Этот файл
 ```
 
@@ -459,7 +459,7 @@ curl http://localhost:8000/metrics?athlete_id=4\&limit=5 \
 
 CLI напрямую обращается к БД без JWT: ID атлета задаётся переменной `GYM_TRACKER_ATHLETE_ID` (это настройка тестового запуска, а не аутентификация пользователя).
 
-Больше примеров в [`API_DOCS.md`](API_DOCS.md)
+Больше примеров в [`docs/API_DOCS.md`](docs/API_DOCS.md)
 
 ---
 
