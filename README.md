@@ -3,7 +3,7 @@
 Дневник тренировок с умной прогрессией нагрузок. REST API на FastAPI + PostgreSQL.
 
 **Дедлайн:** 21 декабря 2026  
-**Статус:** Этап 2-3 завершён (3 декабря 2026) — доменная модель, API, прогрессия
+**Статус:** Этапы 2–4 и JWT-аутентификация проверены на отдельной тестовой PostgreSQL-базе `gym_tracker_test`: логин и защита маршрутов токеном, права тренера и изоляция чужих данных (403), завершение CLI-тренировки, `prev_weight_kg` предыдущей тренировки и план-факт по привязанному к циклу завершённому занятию.
 
 ---
 
@@ -18,7 +18,7 @@
 | **24–30 ноя** | **Этап 1** | Архитектура, парсер, консоль | ✅ Завершён |
 | **1–7 дек** | **Этап 2** | PostgreSQL и база данных | ✅ Завершён |
 | **3 дек** | **Этап 3** | Роли, сессии, прогрессия, API | ✅ Завершён |
-| **4–10 дек** | **Этап 4** | Циклы, цели, аналитика | 🔄 В процессе |
+| **4–10 дек** | **Этап 4** | Циклы, цели, аналитика | ✅ Завершён; циклы, цели и план-факт проверены на тестовой БД |
 | **11–18 дек** | **Этап 5** | Аутентификация, тесты, продакшен | ⏳ Ожидает |
 | **19–21 дек** | **Этап 6** | Финальная полировка и защита | ⏳ Ожидает |
 
@@ -97,7 +97,7 @@
 - ✅ **Доменная модель:** `TrainingSession` (статусы: in_progress/completed/cancelled), `WorkoutSet`, роли athlete/trainer/admin
 - ✅ **Изоляция данных:** все запросы фильтруются по `athlete_id` через `core/permissions.py`
 - ✅ **Умная прогрессия:** `ProgressionEngine` — рекомендации increase_weight / keep_weight / deload / first_time
-- ✅ **REST API (FastAPI):** 15 эндпойнтов, Pydantic-валидация, проверка прав, Swagger UI
+- ✅ **REST API (FastAPI):** 21 эндпойнт, Pydantic-валидация, проверка прав, Swagger UI
 - ✅ **БД:** миграция `coach` → `trainer`, индексы, seed-данные (6 пользователей, 25+ упражнений, цикл)
 - ✅ **Документация:** `API_DOCS.md`, `ENDPOINTS_OVERVIEW.md`, `QUICKSTART.md`, `test_api.sh`
 
@@ -124,11 +124,11 @@
 
 ---
 
-### 🗓 День 15 — 8 декабря (вторник) — **Этап 4: Циклы, цели, аналитика** 🔄 **ТЕКУЩИЙ ДЕНЬ**
+### 🗓 День 15 — 8 декабря (вторник) — **Этап 4: Циклы, цели, аналитика**
 
 **План на этап 4 (4–10 дек):**
-- [ ] Эндпойнты для `training_cycles` и `training_targets` (CRUD)
-- [ ] Сравнение факта с планом тренера (plan vs actual)
+- [x] Проверить эндпойнты `training_cycles` и `training_targets` на отдельной PostgreSQL-базе
+- [x] Проверить сравнение плана и факта `GET /cycles/{cycle_id}/plan-vs-fact` на отдельной PostgreSQL-базе
 - [ ] Графики прогресса: тоннаж по дням, динамика 1RM
 - [ ] Экспорт/визуализация метрик
 
@@ -149,7 +149,7 @@
 ### 🗓 День 18 — 11 декабря (пятница) — **Этап 5: Аутентификация, тесты, продакшен**
 
 **План на этап 5 (11–18 дек):**
-- [ ] JWT-аутентификация (замена заглушки `get_current_user_id()`)
+- [x] JWT-аутентификация (парольный вход и проверка ролей по токену; проверено на тестовой БД)
 - [ ] Юнит-тесты для `ProgressionEngine` и API
 - [ ] Docker-контейнеризация
 - [ ] Deploy-скрипты
@@ -223,20 +223,37 @@ pip install -r requirements.txt
 # Создать базу
 createdb -U postgres gym_tracker
 
-# Применить миграцию (coach → trainer, добавить статус сессий, индексы)
-psql -U postgres -d gym_tracker -f docs/migration_001_trainer_rename.sql
-
-# Засеять справочники и тестовых пользователей
+# Вариант А — чистая установка по полной схеме из docs/
+psql -U postgres -d gym_tracker -f docs/schema.sql
 psql -U postgres -d gym_tracker -f docs/seed_data.sql
 ```
 
-**Переменные окружения** (опционально):
+> ⚠️ `docs/schema.sql` содержит `DROP TABLE ... CASCADE` и удаляет все данные. Не запускайте его на существующей базе с данными.
+
+Если база уже создана старой схемой (таблицы `coach_athletes` и т.д.), применяйте миграции по порядку:
+
+```bash
+# Миграция 001: coach → trainer
+psql -U postgres -d gym_tracker -f docs/migration_001_trainer_rename.sql
+
+# Миграция 002: prev_weight_kg = вес последнего подхода предыдущей завершённой тренировки
+# (безопасно: пересоздаёт только view v_set_metrics, данные не трогает)
+psql -U postgres -d gym_tracker -f docs/migration_002_fix_prev_weight.sql
+
+# Миграция 003: добавить хэш пароля для входа
+psql -U postgres -d gym_tracker -f docs/migration_003_add_password_auth.sql
+
+# Засеять справочники и тестовых пользователей (если ещё не засевали)
+psql -U postgres -d gym_tracker -f docs/seed_data.sql
+```
+
+**Переменные окружения** (настрой DB-подключения):
 ```bash
 export DB_HOST=localhost
 export DB_PORT=5432
 export DB_NAME=gym_tracker
 export DB_USER=postgres
-export DB_PASSWORD=postgres
+export DB_PASSWORD='your-local-postgres-password'
 ```
 
 ### 3. Запуск API
@@ -307,6 +324,14 @@ API: `http://localhost:8000`
 - `POST /sessions/{session_id}/sets` — добавить подход
 - `GET /sessions/{session_id}/sets` — все подходы сессии
 
+**Тренировочные циклы и цели:**
+- `POST /cycles` — создать цикл (trainer — своему атлету, admin — любому)
+- `GET /cycles` — список циклов (trainer — свои; athlete/admin — с `?athlete_id=`)
+- `GET /cycles/{cycle_id}` — детали цикла
+- `POST /cycles/{cycle_id}/targets` — добавить целевую цель (нельзя атлету; тренер — только свой цикл)
+- `GET /cycles/{cycle_id}/targets` — список целей цикла
+- `GET /cycles/{cycle_id}/plan-vs-fact` — факт по циклу против плана тренера
+
 **Прогрессия и метрики:**
 - `POST /progression/{exercise_name}` — рекомендация по прогрессии
 - `GET /metrics` — последние метрики атлета
@@ -319,6 +344,10 @@ API: `http://localhost:8000`
 - Изоляцию данных атлетов
 - Проверку связей trainer ↔ athlete
 - Роль-based access control
+- `require_manage_athlete` — атлет/тренер работают только со «своим» атлетом
+- `require_manage_cycle` — тренер работает только со своим циклом (`trainer_id`), атлет — только со своим
+
+API использует логин и пароль: пароль хранится в БД только как PBKDF2-хэш, а защищённые запросы требуют подписанный JWT. Для подписи задай `JWT_SECRET` случайным значением длиной не менее 32 символов. Для существующих пользователей сначала примени миграцию 003 и установи пароль командой `python3 set_password.py`. Не публикуй API без HTTPS и безопасного хранения секрета.
 
 ---
 
@@ -326,12 +355,15 @@ API: `http://localhost:8000`
 
 ```
 gym_tracker/
-├── api.py                      FastAPI приложение (эндпойнты)
-├── cli.py                      Консольный интерфейс (legacy, будет обновлён)
+├── api.py                      FastAPI приложение (эндпойнты, JWT-middleware)
+├── cli.py                      Консольный интерфейс
+├── set_password.py             Установка пароля пользователя (хеш в БД)
+
 ├── requirements.txt            Зависимости Python
 │
 ├── core/
 │   ├── aliases.py              Словарь алиасов упражнений (69 вариантов)
+│   ├── auth.py                 Хеш паролей и подписанный JWT-токен
 │   ├── calculator.py           Расчёт тоннажа, 1RM по Эпли
 │   ├── parser.py               Парсер строк типа "Жим 80x4x4"
 │   ├── permissions.py          Проверка прав доступа по ролям
@@ -342,9 +374,11 @@ gym_tracker/
 │   └── repository.py           Слой доступа к данным (CRUD)
 │
 ├── docs/
-│   ├── schema.sql              Идемпотентная схема БД (полная)
+│   ├── schema.sql              Полная схема БД (с DROP TABLE — только для чистой установки)
 │   ├── schema_draft.sql        Черновик схемы (устарел)
 │   ├── migration_001_trainer_rename.sql  Миграция coach→trainer
+│   ├── migration_002_fix_prev_weight.sql Миграция prev_weight_kg (только view, безопасна)
+│   ├── migration_003_add_password_auth.sql Миграция password_hash для входа
 │   └── seed_data.sql           Справочники и тестовые данные
 │
 ├── API_DOCS.md                 Документация API и примеры curl
@@ -378,38 +412,52 @@ gym_tracker/
 ### Сквозной сценарий через API
 
 ```bash
+# 0. Войти и сохранить токен (пароль пользователю из seed задаётся через set_password.py)
+TOKEN=$(curl -s -X POST http://localhost:8000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"athlete_alex","password":"YOUR_PASSWORD"}' | jq -r .access_token)
+
 # 1. Создать сессию
 curl -X POST http://localhost:8000/sessions \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOKEN" \
   -d '{"athlete_id": 4, "notes": "Грудь и трицепс"}'
 # → session_id = 8
 
 # 2. Добавить подходы: Жим лёжа
 curl -X POST http://localhost:8000/sessions/8/sets \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOKEN" \
   -d '{"exercise_name": "Жим лёжа", "weight_kg": 80.0, "reps": 8}'
 
 curl -X POST http://localhost:8000/sessions/8/sets \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOKEN" \
   -d '{"exercise_name": "Жим лёжа", "weight_kg": 80.0, "reps": 8}'
 
 curl -X POST http://localhost:8000/sessions/8/sets \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOKEN" \
   -d '{"exercise_name": "Жим лёжа", "weight_kg": 80.0, "reps": 7}'
 
 # 3. Получить рекомендацию по прогрессии
 curl -X POST http://localhost:8000/progression/Жим%20лёжа \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOKEN" \
   -d '{"reps_list": [8, 8, 7], "weight_kg": 80.0, "target_reps_min": 6, "target_reps_max": 10}'
 
 # → Вердикт: "keep_weight" (выровняй подходы) или "increase_weight" (повышай до 82.5 кг)
 
 # 4. Завершить сессию
-curl -X POST http://localhost:8000/sessions/8/complete
+curl -X POST http://localhost:8000/sessions/8/complete \
+  -H "Authorization: Bearer $TOKEN"
 
 # 5. Посмотреть метрики
-curl http://localhost:8000/metrics?athlete_id=4&limit=5
+curl http://localhost:8000/metrics?athlete_id=4\&limit=5 \
+  -H "Authorization: Bearer $TOKEN"
 ```
+
+CLI напрямую обращается к БД без JWT: ID атлета задаётся переменной `GYM_TRACKER_ATHLETE_ID` (это настройка тестового запуска, а не аутентификация пользователя).
 
 Больше примеров в [`API_DOCS.md`](API_DOCS.md)
 
@@ -466,7 +514,7 @@ athlete_anna   | Анна Козлова              | athlete
    - Выдаёт понятные рекомендации: повышать вес / добирать повторы / разгружаться
 
 4. **REST API:**
-   - 15 эндпойнтов для всех операций
+   - 21 эндпойнт для всех операций (Этап 4 добавил циклы, цели и план-факт: `/cycles`, `/cycles/{id}`, `/cycles/{id}/targets`, `/cycles/{id}/plan-vs-fact`)
    - Проверка прав на каждом эндпойнте
    - Pydantic-валидация входных данных
    - Swagger UI из коробки

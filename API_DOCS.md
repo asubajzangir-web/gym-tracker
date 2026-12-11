@@ -57,12 +57,25 @@ API будет доступен на `http://localhost:8000`
 
 ## Примеры запросов
 
+Кроме `/health` и `/auth/login`, запросы требуют JWT. Сначала задай пароль пользователю через `python3 set_password.py`, выполни вход ниже, затем передавай `access_token` как `Authorization: Bearer <token>`. В Swagger нажми **Authorize** и вставь токен.
+
+### Вход
+
+```bash
+curl -X POST http://localhost:8000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"YOUR_USERNAME","password":"YOUR_PASSWORD"}'
+```
+
+Ответ содержит `access_token` и время его жизни в `expires_in`.
+
 ### 1. Регистрация и пользователи
 
 #### Информация о текущем пользователе
 
 ```bash
-curl http://localhost:8000/users/me
+curl http://localhost:8000/users/me \
+  -H "Authorization: Bearer YOUR_TOKEN"
 ```
 
 **Ответ:**
@@ -80,23 +93,27 @@ curl http://localhost:8000/users/me
 ```bash
 curl -X POST http://localhost:8000/users/register \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
   -d '{
     "username": "athlete_new",
     "full_name": "Новый Атлет",
-    "role": "athlete"
+    "role": "athlete",
+    "password": "YOUR_PASSWORD"
   }'
 ```
 
 #### Список всех пользователей (admin)
 
 ```bash
-curl http://localhost:8000/users
+curl http://localhost:8000/users \
+  -H "Authorization: Bearer YOUR_TOKEN"
 ```
 
 #### Список только атлетов
 
 ```bash
-curl http://localhost:8000/users?role=athlete
+curl "http://localhost:8000/users?role=athlete" \
+  -H "Authorization: Bearer YOUR_TOKEN"
 ```
 
 ---
@@ -106,7 +123,8 @@ curl http://localhost:8000/users?role=athlete
 #### Назначить атлета тренеру
 
 ```bash
-curl -X POST http://localhost:8000/trainers/2/athletes/4
+curl -X POST http://localhost:8000/trainers/2/athletes/4 \
+  -H "Authorization: Bearer YOUR_TOKEN"
 ```
 
 **Ответ:**
@@ -119,7 +137,8 @@ curl -X POST http://localhost:8000/trainers/2/athletes/4
 #### Список атлетов конкретного тренера
 
 ```bash
-curl http://localhost:8000/trainers/2/athletes
+curl http://localhost:8000/trainers/2/athletes \
+  -H "Authorization: Bearer YOUR_TOKEN"
 ```
 
 **Ответ:**
@@ -149,9 +168,11 @@ curl http://localhost:8000/trainers/2/athletes
 ```bash
 curl -X POST http://localhost:8000/sessions \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
   -d '{
     "athlete_id": 4,
-    "notes": "Тренировка груди и трицепса"
+    "notes": "Тренировка груди и трицепса",
+    "cycle_id": 1
   }'
 ```
 
@@ -163,33 +184,40 @@ curl -X POST http://localhost:8000/sessions \
   "workout_date": "2026-12-03T13:17:00.123456+05:00",
   "status": "in_progress",
   "notes": "Тренировка груди и трицепса",
-  "cycle_id": null
+  "cycle_id": 1
 }
 ```
+
+`cycle_id` необязателен. Если он передан, цикл должен существовать и принадлежать тому же атлету.
 
 #### Список сессий конкретного атлета
 
 ```bash
 # Все сессии (последние 20)
-curl http://localhost:8000/sessions?athlete_id=4
+curl "http://localhost:8000/sessions?athlete_id=4" \
+  -H "Authorization: Bearer YOUR_TOKEN"
 
 # Только активные (in_progress)
-curl http://localhost:8000/sessions?athlete_id=4&status=in_progress
+curl "http://localhost:8000/sessions?athlete_id=4&status=in_progress" \
+  -H "Authorization: Bearer YOUR_TOKEN"
 
 # Только завершённые, лимит 10
-curl http://localhost:8000/sessions?athlete_id=4&status=completed&limit=10
+curl "http://localhost:8000/sessions?athlete_id=4&status=completed&limit=10" \
+  -H "Authorization: Bearer YOUR_TOKEN"
 ```
 
 #### Детали конкретной сессии
 
 ```bash
-curl http://localhost:8000/sessions/8
+curl http://localhost:8000/sessions/8 \
+  -H "Authorization: Bearer YOUR_TOKEN"
 ```
 
 #### Завершить сессию
 
 ```bash
-curl -X POST http://localhost:8000/sessions/8/complete
+curl -X POST http://localhost:8000/sessions/8/complete \
+  -H "Authorization: Bearer YOUR_TOKEN"
 ```
 
 ---
@@ -201,6 +229,7 @@ curl -X POST http://localhost:8000/sessions/8/complete
 ```bash
 curl -X POST http://localhost:8000/sessions/8/sets \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
   -d '{
     "exercise_name": "Жим лёжа",
     "weight_kg": 80.0,
@@ -233,6 +262,7 @@ SESSION_ID=8
 for i in 8 8 7 6; do
   curl -X POST http://localhost:8000/sessions/$SESSION_ID/sets \
     -H "Content-Type: application/json" \
+    -H "Authorization: Bearer YOUR_TOKEN" \
     -d "{\"exercise_name\": \"Жим лёжа\", \"weight_kg\": 80.0, \"reps\": $i}" \
     --silent | jq '.set_number, .reps'
 done
@@ -241,6 +271,7 @@ done
 for i in 10 9 8; do
   curl -X POST http://localhost:8000/sessions/$SESSION_ID/sets \
     -H "Content-Type: application/json" \
+    -H "Authorization: Bearer YOUR_TOKEN" \
     -d "{\"exercise_name\": \"Жим на наклонной скамье\", \"weight_kg\": 30.0, \"reps\": $i}" \
     --silent | jq '.set_number, .reps'
 done
@@ -249,7 +280,8 @@ done
 #### Получить все подходы сессии
 
 ```bash
-curl http://localhost:8000/sessions/8/sets
+curl http://localhost:8000/sessions/8/sets \
+  -H "Authorization: Bearer YOUR_TOKEN"
 ```
 
 **Ответ:**
@@ -287,6 +319,7 @@ curl http://localhost:8000/sessions/8/sets
 ```bash
 curl -X POST http://localhost:8000/progression/Жим%20лёжа \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
   -d '{
     "reps_list": [8, 8, 7, 6],
     "weight_kg": 80.0,
@@ -346,7 +379,8 @@ curl -X POST http://localhost:8000/progression/Жим%20лёжа \
 #### Последние метрики атлета
 
 ```bash
-curl http://localhost:8000/metrics?athlete_id=4&limit=10
+curl "http://localhost:8000/metrics?athlete_id=4&limit=10" \
+  -H "Authorization: Bearer YOUR_TOKEN"
 ```
 
 **Ответ:**
@@ -386,6 +420,104 @@ curl http://localhost:8000/health
 }
 ```
 
+### 8. Тренировочные циклы и цели
+
+#### Создать цикл
+
+```bash
+curl -X POST http://localhost:8000/cycles \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -d '{
+    "athlete_id": 4,
+    "title": "Силовой цикл — зима 2026",
+    "starts_on": "2026-12-01",
+    "ends_on": "2027-02-28",
+    "notes": "Фокус на базовых упражнениях"
+  }'
+```
+
+**Права:** создавать циклы могут только trainer (своему атлету) и admin. Атлет цикл создать не может.
+
+**Ответ:**
+```json
+{
+  "id": 1,
+  "athlete_id": 4,
+  "trainer_id": 2,
+  "title": "Силовой цикл — зима 2026",
+  "starts_on": "2026-12-01",
+  "ends_on": "2027-02-28",
+  "notes": "Фокус на базовых упражнениях"
+}
+```
+
+#### Список циклов
+
+```bash
+# trainer — все свои циклы (необязательно фильтр по атлету)
+curl http://localhost:8000/cycles \
+  -H "Authorization: Bearer YOUR_TOKEN"
+curl "http://localhost:8000/cycles?athlete_id=4" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+
+# athlete/admin — athlete_id обязателен
+curl "http://localhost:8000/cycles?athlete_id=4" \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+#### Добавить цель в цикл и посмотреть цели
+
+```bash
+curl -X POST http://localhost:8000/cycles/1/targets \
+  -H "Content-Type: application/json" \
+  -H "Authorization: Bearer YOUR_TOKEN" \
+  -d '{
+    "exercise_id": 1,
+    "target_weight": 100.0,
+    "target_reps": 5,
+    "target_sets": 5,
+    "recommendation": "Отдых 3-4 минуты между подходами"
+  }'
+
+curl http://localhost:8000/cycles/1/targets \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+**Права:** цели может добавлять только тренер — владелец цикла (или admin). Атлету это запрещено. Чужой тренер не может читать и менять цикл другого тренера.
+
+#### План vs факт по циклу
+
+```bash
+curl http://localhost:8000/cycles/1/plan-vs-fact \
+  -H "Authorization: Bearer YOUR_TOKEN"
+```
+
+Сравнение целей цикла с фактическими завершёнными тренировками. Учитываются только завершённые сессии, явно привязанные к этому циклу через `workouts.cycle_id`. При создании сессии передайте `cycle_id`; цикл должен принадлежать тому же атлету.
+
+**Ответ:**
+```json
+[
+  {
+    "cycle_id": 1,
+    "exercise_id": 1,
+    "exercise_name": "Жим лёжа",
+    "target_weight": 100.0,
+    "target_reps": 5,
+    "target_sets": 5,
+    "fact_workouts": 6,
+    "fact_total_sets": 24,
+    "fact_max_weight": 95.0,
+    "fact_max_reps": 6,
+    "fact_best_est_1rm": 114.0,
+    "fact_avg_weight": 88.5,
+    "weight_progress_pct": 95.0
+  }
+]
+```
+
+`weight_progress_pct` — `fact_max_weight / target_weight * 100` (null, если факта ещё нет).
+
 ---
 
 ## Права доступа (Permissions)
@@ -417,52 +549,73 @@ API использует модуль `core/permissions.py` для провер�
 ## Сквозной сценарий (Demo Flow)
 
 ```bash
-# 1. Регистрация нового атлета (от имени тренера)
+# 0. Войти тренером и сохранить токен
+TOKEN=$(curl -s -X POST http://localhost:8000/auth/login \
+  -H "Content-Type: application/json" \
+  -d '{"username":"trainer_ivan","password":"YOUR_PASSWORD"}' | jq -r .access_token)
+
+# 1. Регистрация нового атлета (от имени тренера; пароль обязателен, минимум 8 символов)
 curl -X POST http://localhost:8000/users/register \
   -H "Content-Type: application/json" \
-  -d '{"username": "demo_athlete", "full_name": "Демо Атлет", "role": "athlete"}'
+  -H "Authorization: Bearer $TOKEN" \
+  -d '{"username": "demo_athlete", "full_name": "Демо Атлет", "role": "athlete", "password": "YOUR_PASSWORD"}'
 
 # 2. Привязать атлета к тренеру (trainer_id=2, новый атлет получит id=8)
-curl -X POST http://localhost:8000/trainers/2/athletes/8
+curl -X POST http://localhost:8000/trainers/2/athletes/8 \
+  -H "Authorization: Bearer $TOKEN"
 
 # 3. Создать тренировочную сессию
 curl -X POST http://localhost:8000/sessions \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOKEN" \
   -d '{"athlete_id": 8, "notes": "Первая тренировка — ноги"}'
 # Получим session_id=9
 
 # 4. Добавить подходы: Приседания
 curl -X POST http://localhost:8000/sessions/9/sets \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOKEN" \
   -d '{"exercise_name": "Приседания со штангой", "weight_kg": 100.0, "reps": 5}'
 
 curl -X POST http://localhost:8000/sessions/9/sets \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOKEN" \
   -d '{"exercise_name": "Приседания со штангой", "weight_kg": 100.0, "reps": 5}'
 
 curl -X POST http://localhost:8000/sessions/9/sets \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOKEN" \
   -d '{"exercise_name": "Приседания со штангой", "weight_kg": 100.0, "reps": 4}'
 
 # 5. Завершить сессию
-curl -X POST http://localhost:8000/sessions/9/complete
+curl -X POST http://localhost:8000/sessions/9/complete \
+  -H "Authorization: Bearer $TOKEN"
 
 # 6. Получить рекомендацию по прогрессии
 curl -X POST http://localhost:8000/progression/Приседания%20со%20штангой \
   -H "Content-Type: application/json" \
+  -H "Authorization: Bearer $TOKEN" \
   -d '{"reps_list": [5, 5, 4], "weight_kg": 100.0, "target_reps_min": 3, "target_reps_max": 5}'
 # Вердикт: keep_weight (просадка на последнем подходе)
 
 # 7. Просмотр метрик
-curl http://localhost:8000/metrics?athlete_id=8&limit=5
+curl "http://localhost:8000/metrics?athlete_id=8&limit=5" \
+  -H "Authorization: Bearer $TOKEN"
 ```
 
 ---
 
+## Ограничения и аутентификация
+
+Пароль проверяется по PBKDF2-хэшу, а JWT подписывается секретом `JWT_SECRET`. Старым пользователям нужно задать пароль через `python3 set_password.py`. JWT является аутентификацией API, но перед публикацией сервиса нужны HTTPS и защищённое хранение секрета.
+
+CLI — отдельная локальная программа: она обращается к БД напрямую без JWT, а ID атлета задаётся переменной `GYM_TRACKER_ATHLETE_ID`. Это настройка тестового запуска для консоли, а не аутентификация пользователя.
+
 ## Следующие шаги
 
-- [ ] Добавить JWT-аутентификацию (сейчас используется заглушка `get_current_user_id()`)
-- [ ] Реализовать эндпойнты для `training_cycles` и `training_targets`
+- [x] Добавить JWT-аутентификацию и вход по паролю (проверено на отдельной тестовой базе)
+- [x] Проверить на отдельной PostgreSQL-базе эндпойнты `training_cycles` и `training_targets`
+- [x] Проверить на отдельной PostgreSQL-базе план-факт по циклу (`GET /cycles/{cycle_id}/plan-vs-fact`)
 - [ ] Добавить аналитику: графики прогресса, сводки по циклам
 - [ ] Написать юнит-тесты для `ProgressionEngine`
 - [ ] Добавить WebSocket для real-time обновлений
