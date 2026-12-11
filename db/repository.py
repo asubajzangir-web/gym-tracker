@@ -52,7 +52,7 @@ class ExerciseHistory:
 
 # ==================== ПОЛЬЗОВАТЕЛИ ====================
 
-def create_user(username: str, full_name: str, role: str) -> User:
+def create_user(username: str, full_name: str, role: str, password_hash: str) -> User:
 
     if role not in ('athlete', 'trainer', 'admin'):
         raise ValueError(f"Недопустимая роль: {role}")
@@ -61,14 +61,34 @@ def create_user(username: str, full_name: str, role: str) -> User:
         with conn.cursor() as cur:
             cur.execute(
                 """
-                INSERT INTO users (username, full_name, role)
-                VALUES (%s, %s, %s)
+                INSERT INTO users (username, full_name, role, password_hash)
+                VALUES (%s, %s, %s, %s)
                 RETURNING id, username, full_name, role;
                 """,
-                (username, full_name, role),
+                (username, full_name, role, password_hash),
             )
             row = cur.fetchone()
             return User(**row)
+
+def get_user_credentials(username: str) -> Optional[dict]:
+    with DatabaseConnection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT id, username, password_hash FROM users WHERE LOWER(username) = LOWER(%s);",
+                (username,),
+            )
+            row = cur.fetchone()
+            return dict(row) if row else None
+
+def set_user_password(username: str, password_hash: str) -> None:
+    with DatabaseConnection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "UPDATE users SET password_hash = %s WHERE LOWER(username) = LOWER(%s);",
+                (password_hash, username),
+            )
+            if cur.rowcount == 0:
+                raise ValueError(f"Пользователь {username!r} не найден")
 
 def get_user_by_id(user_id: int) -> Optional[User]:
     with DatabaseConnection() as conn:
@@ -210,17 +230,18 @@ def create_training_session(
     athlete_id: int,
     notes: Optional[str] = None,
     status: str = "in_progress",
+    cycle_id: Optional[int] = None,
 ) -> TrainingSession:
 
     with DatabaseConnection() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 """
-                INSERT INTO workouts (athlete_id, notes, status)
-                VALUES (%s, %s, %s)
+                INSERT INTO workouts (athlete_id, notes, status, cycle_id)
+                VALUES (%s, %s, %s, %s)
                 RETURNING id, athlete_id, workout_date, status, notes, cycle_id;
                 """,
-                (athlete_id, notes, status),
+                (athlete_id, notes, status, cycle_id),
             )
             row = cur.fetchone()
             return TrainingSession(**row)
@@ -294,6 +315,224 @@ def complete_training_session(session_id: int, athlete_id: int) -> None:
             )
             if cur.rowcount == 0:
                 raise ValueError(f"Сессия {session_id} не найдена или уже завершена")
+
+
+# ==================== ТРЕНИРОВОЧНЫЕ ЦИКЛИ ====================
+
+def create_training_cycle(
+    athlete_id: int,
+    trainer_id: int,
+    title: str,
+    starts_on: str,
+    ends_on: str,
+    notes: Optional[str] = None,
+) -> dict:
+
+    with DatabaseConnection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO training_cycles (athlete_id, trainer_id, title, starts_on, ends_on, notes)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                RETURNING id, athlete_id, trainer_id, title, starts_on, ends_on, notes;
+                """,
+                (athlete_id, trainer_id, title, starts_on, ends_on, notes),
+            )
+            row = cur.fetchone()
+            return dict(row)
+
+def get_training_cycle(cycle_id: int, athlete_id: Optional[int] = None) -> Optional[dict]:
+
+    with DatabaseConnection() as conn:
+        with conn.cursor() as cur:
+            if athlete_id is not None:
+                cur.execute(
+                    """
+                    SELECT id, athlete_id, trainer_id, title, starts_on, ends_on, notes
+                    FROM training_cycles
+                    WHERE id = %s AND athlete_id = %s;
+                    """,
+                    (cycle_id, athlete_id),
+                )
+            else:
+                cur.execute(
+                    """
+                    SELECT id, athlete_id, trainer_id, title, starts_on, ends_on, notes
+                    FROM training_cycles
+                    WHERE id = %s;
+                    """,
+                    (cycle_id,),
+                )
+            row = cur.fetchone()
+            return dict(row) if row else None
+
+def list_training_cycles_by_athlete(
+    athlete_id: int,
+    limit: int = 20,
+) -> list[dict]:
+
+    with DatabaseConnection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT id, athlete_id, trainer_id, title, starts_on, ends_on, notes
+                FROM training_cycles
+                WHERE athlete_id = %s
+                ORDER BY starts_on DESC
+                LIMIT %s;
+                """,
+                (athlete_id, limit),
+            )
+            return [dict(row) for row in cur.fetchall()]
+
+def list_training_cycles_by_trainer(
+    trainer_id: int,
+    limit: int = 20,
+) -> list[dict]:
+
+    with DatabaseConnection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT tc.id, tc.athlete_id, tc.trainer_id, tc.title, tc.starts_on, tc.ends_on, tc.notes
+                FROM training_cycles tc
+                WHERE tc.trainer_id = %s
+                ORDER BY tc.starts_on DESC
+                LIMIT %s;
+                """,
+                (trainer_id, limit),
+            )
+            return [dict(row) for row in cur.fetchall()]
+
+# ==================== ЦЕЛИ ТРЕНИРОВА ====================
+
+def create_training_target(
+    cycle_id: int,
+    exercise_id: int,
+    target_weight: float,
+    target_reps: int,
+    target_sets: int,
+    recommendation: Optional[str] = None,
+) -> dict:
+
+    with DatabaseConnection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                INSERT INTO training_targets (cycle_id, exercise_id, target_weight, target_reps, target_sets, recommendation)
+                VALUES (%s, %s, %s, %s, %s, %s)
+                RETURNING id, cycle_id, exercise_id, target_weight, target_reps, target_sets, recommendation;
+                """,
+                (cycle_id, exercise_id, target_weight, target_reps, target_sets, recommendation),
+            )
+            row = cur.fetchone()
+            return dict(row)
+
+def get_training_target(
+    target_id: int,
+) -> Optional[dict]:
+
+    with DatabaseConnection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT id, cycle_id, exercise_id, target_weight, target_reps, target_sets, recommendation
+                FROM training_targets
+                WHERE id = %s;
+                """,
+                (target_id,),
+            )
+            row = cur.fetchone()
+            return dict(row) if row else None
+
+def list_training_targets_by_cycle(
+    cycle_id: int,
+) -> list[dict]:
+
+    with DatabaseConnection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT id, cycle_id, exercise_id, target_weight, target_reps, target_sets, recommendation
+                FROM training_targets
+                WHERE cycle_id = %s;
+                """,
+                (cycle_id,),
+            )
+            return [dict(row) for row in cur.fetchall()]
+
+def get_cycle_plan_vs_fact(cycle_id: int) -> list[dict]:
+    with DatabaseConnection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT
+                    tt.cycle_id,
+                    tt.exercise_id,
+                    e.name AS exercise_name,
+                    tt.target_weight,
+                    tt.target_reps AS target_reps,
+                    tt.target_sets AS target_sets,
+                    COUNT(DISTINCT ws.workout_id) AS fact_workouts,
+                    COUNT(ws.id) AS fact_total_sets,
+                    MAX(ws.weight_kg) AS fact_max_weight,
+                    MAX(ws.reps) AS fact_max_reps,
+                    MAX(ws.weight_kg * (1 + ws.reps / 30.0)) AS fact_best_est_1rm,
+                    ROUND(AVG(ws.weight_kg), 2) AS fact_avg_weight
+                FROM training_targets tt
+                JOIN training_cycles tc ON tc.id = tt.cycle_id
+                JOIN exercises e ON e.id = tt.exercise_id
+                LEFT JOIN workouts w
+                    ON w.athlete_id = tc.athlete_id
+                   AND w.status = 'completed'
+                   AND w.cycle_id = tt.cycle_id
+                LEFT JOIN workout_sets ws
+                    ON ws.workout_id = w.id
+                   AND ws.exercise_id = tt.exercise_id
+                WHERE tt.cycle_id = %s
+                GROUP BY tt.cycle_id, tt.exercise_id, e.name, tt.target_weight, tt.target_reps, tt.target_sets
+                ORDER BY e.name;
+                """,
+                (cycle_id,),
+            )
+            return [dict(row) for row in cur.fetchall()]
+
+def update_training_target(
+    target_id: int,
+    target_weight: Optional[float] = None,
+    target_reps: Optional[int] = None,
+    target_sets: Optional[int] = None,
+    recommendation: Optional[str] = None,
+) -> dict:
+
+    with DatabaseConnection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                UPDATE training_targets
+                SET target_weight = COALESCE(%s, target_weight),
+                    target_reps = COALESCE(%s, target_reps),
+                    target_sets = COALESCE(%s, target_sets),
+                    recommendation = COALESCE(%s, recommendation)
+                WHERE id = %s
+                RETURNING id, cycle_id, exercise_id, target_weight, target_reps, target_sets, recommendation;
+                """,
+                (target_weight, target_reps, target_sets, recommendation, target_id),
+            )
+            row = cur.fetchone()
+            return dict(row) if row else None
+
+def delete_training_target(
+    target_id: int,
+) -> bool:
+
+    with DatabaseConnection() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "DELETE FROM training_targets WHERE id = %s;",
+                (target_id,),
+            )
+            return cur.rowcount > 0
 
 # ==================== ПОДХОДЫ ====================
 
