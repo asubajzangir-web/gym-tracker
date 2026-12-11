@@ -18,6 +18,7 @@ CREATE TABLE users (
     username      text NOT NULL UNIQUE,
     full_name     text NOT NULL,
     role          text NOT NULL CHECK (role IN ('athlete', 'trainer', 'admin')),
+    password_hash text,
     created_at    timestamptz NOT NULL DEFAULT now()
 );
 

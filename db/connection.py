@@ -15,7 +15,7 @@ class DatabaseConnection:
         self.port = port or int(os.getenv("DB_PORT", "5432"))
         self.dbname = dbname or os.getenv("DB_NAME", "gym_tracker")
         self.user = user or os.getenv("DB_USER", "postgres")
-        self.password = password or os.getenv("DB_PASSWORD", "postgres")
+        self.password = password if password is not None else os.getenv("DB_PASSWORD")
         self.conn = None
 
     def connect(self):
