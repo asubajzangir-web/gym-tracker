@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from typing import Optional
 from datetime import datetime, date
 from fastapi.responses import JSONResponse
+from fastapi.middleware.cors import CORSMiddleware
 from starlette.concurrency import run_in_threadpool
 
 from db import repository as repo
@@ -19,6 +20,13 @@ app = FastAPI(
     title="Gym Tracker API",
     description="Трекер тренировок с умной прогрессией нагрузок",
     version="1.0.0",
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=["*"],
+    allow_methods=["*"],
+    allow_headers=["*"],
 )
 
 _current_actor: ContextVar[Actor | None] = ContextVar("current_actor", default=None)
